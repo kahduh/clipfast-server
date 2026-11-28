@@ -56,6 +56,7 @@ def health():
         "status": "ok",
         "version": "3.0-async",
         "async": True,
+        "cookies_loaded": bool(os.environ.get("YOUTUBE_COOKIES", "").strip()),
         "message": "ClipFast Async v3.0 Ready!",
     }
 
@@ -76,12 +77,19 @@ def run_clip_worker(job_id: str, req: ClipRequest):
 
         job.update(status="downloading", progress=15, stage="Connecting to video stream...")
         is_yt = any(k in url.lower() for k in ("youtube.com", "youtu.be"))
-        strategies = [
-            ["--extractor-args", "youtube:player_client=android_vr"],
-            ["--extractor-args", "youtube:player_client=tv_embedded"],
-            ["--extractor-args", "youtube:player_client=ios"],
-            ["--extractor-args", "youtube:player_client=mweb"],
-        ] if is_yt else [[]]
+        strategies = (
+            [
+                ["--extractor-args", "youtube:player_client=mweb"],
+                ["--extractor-args", "youtube:player_client=web"],
+                [],
+            ]
+            if cookie_file
+            else [
+                ["--extractor-args", "youtube:player_client=android_vr"],
+                ["--extractor-args", "youtube:player_client=tv_embedded"],
+                ["--extractor-args", "youtube:player_client=ios"],
+            ]
+        ) if is_yt else [[]]
 
         downloaded = False
         last_err = "Could not download video segment."
@@ -222,3 +230,4 @@ def download_job(job_id: str):
     if not out_file or not os.path.exists(out_file):
         raise HTTPException(status_code=404, detail="Clip file missing.")
     return FileResponse(out_file, media_type="video/mp4", filename=job["filename"])
+
